@@ -55,11 +55,32 @@ export function TechIcon({ iconKey, accent, reducedMotion }: TechIconProps) {
 
   return (
     <motion.div
-      animate={shouldSpin ? { rotate: 360 } : undefined}
-      transition={shouldSpin ? { duration: 14, repeat: Infinity, ease: 'linear' } : undefined}
-      whileHover={reducedMotion ? undefined : { scale: 1.12, rotate: iconKey === 'react' ? 180 : 6 }}
-      style={{ color: accent }}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100/80 dark:border-slate-800 dark:bg-slate-900/90"
+      animate={
+        shouldSpin
+          ? { rotate: 360 }
+          : reducedMotion
+            ? undefined
+            : { y: [0, -2, 0] }
+      }
+      transition={
+        shouldSpin
+          ? { duration: 12, repeat: Infinity, ease: 'linear' }
+          : { duration: 3.6, repeat: Infinity, ease: 'easeInOut' }
+      }
+      whileHover={
+        reducedMotion
+          ? undefined
+          : {
+              scale: 1.14,
+              rotate: iconKey === 'react' ? 180 : 8,
+              transition: { type: 'spring', stiffness: 360, damping: 16 },
+            }
+      }
+      style={{
+        color: accent,
+        boxShadow: `0 0 20px -6px ${accent}55`,
+      }}
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100/90 transition-colors group-hover:border-blue-500/40 dark:border-slate-800 dark:bg-slate-900/95 dark:group-hover:border-cyan-400/50"
     >
       {renderIcon()}
     </motion.div>

@@ -1,11 +1,21 @@
+import { motion } from 'framer-motion';
 import { Briefcase } from 'lucide-react';
 import { EXPERIENCES } from '../data/portfolioData';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
 export function ExperienceSection() {
+  const reducedMotion = useReducedMotion();
+
   return (
     <section id="experience" className="py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="max-w-2xl">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="max-w-2xl"
+        >
           <p className="text-sm font-semibold text-blue-600 dark:text-cyan-400">
             Journey & Timeline
           </p>
@@ -16,24 +26,29 @@ export function ExperienceSection() {
             Timeline entries marked as editable placeholders can be customized with your specific
             internships, campus roles, and freelance milestones.
           </p>
-        </div>
+        </motion.div>
 
         <div className="relative mt-12 space-y-8 pl-7 sm:pl-10">
-          {/* Clean hairline vertical timeline stem */}
+          {/* Animated vertical timeline stem driven by GSAP ScrollTrigger */}
           <div
             aria-hidden="true"
-            className="absolute top-2 bottom-2 left-2.5 w-px bg-gradient-to-b from-blue-600 via-cyan-500 to-violet-600 sm:left-3.5"
+            className="timeline-stem absolute top-2 bottom-2 left-2.5 w-px origin-top bg-gradient-to-b from-blue-600 via-cyan-500 to-violet-600 sm:left-3.5"
           />
 
           {EXPERIENCES.map((exp) => (
-            <article
+            <motion.article
               key={exp.id}
-              className="timeline-item relative rounded-2xl border border-slate-200 bg-white/90 p-6 transition-colors hover:border-blue-500/40 dark:border-slate-800 dark:bg-[#081124]/80 dark:hover:border-cyan-400/40"
+              whileHover={
+                reducedMotion
+                  ? undefined
+                  : { x: 4, transition: { type: 'spring', stiffness: 320, damping: 24 } }
+              }
+              className="timeline-item relative rounded-2xl border border-slate-200 bg-white/90 p-6 transition-colors hover:border-blue-500/50 hover:shadow-[0_12px_32px_-12px_rgba(37,99,235,0.22)] dark:border-slate-800 dark:bg-[#081124]/85 dark:hover:border-cyan-400/50"
             >
               {/* Node indicator on stem */}
               <div
                 aria-hidden="true"
-                className="absolute top-7 -left-[25px] flex h-5 w-5 items-center justify-center rounded-full border border-blue-500 bg-white dark:bg-[#04070D] sm:-left-[33px]"
+                className="timeline-node absolute top-7 -left-[25px] flex h-5 w-5 items-center justify-center rounded-full border border-blue-500 bg-white shadow-[0_0_12px_rgba(37,99,235,0.45)] dark:bg-[#04070D] sm:-left-[33px]"
               >
                 <Briefcase className="h-2.5 w-2.5 text-blue-600 dark:text-cyan-400" />
               </div>
@@ -81,7 +96,7 @@ export function ExperienceSection() {
                   </span>
                 ))}
               </div>
-            </article>
+            </motion.article>
           ))}
         </div>
       </div>

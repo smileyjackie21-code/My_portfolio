@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
@@ -39,6 +39,13 @@ export default function App() {
   const [resumeToast, setResumeToast] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 240,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
   // Sync Tailwind dark class on <html>
   useEffect(() => {
     const root = document.documentElement;
@@ -75,7 +82,7 @@ export default function App() {
       setLoading(false);
       return;
     }
-    const timer = window.setTimeout(() => setLoading(false), 750);
+    const timer = window.setTimeout(() => setLoading(false), 850);
     return () => window.clearTimeout(timer);
   }, [reducedMotion]);
 
@@ -88,17 +95,33 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // GSAP ScrollTrigger subtle reveal animations (respecting reducedMotion)
+  // GSAP ScrollTrigger choreography for timeline stem & items
   useEffect(() => {
     if (reducedMotion || !mainRef.current) return;
 
     const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('.timeline-item').forEach((item) => {
+      const stem = mainRef.current?.querySelector('.timeline-stem');
+      if (stem) {
+        gsap.from(stem, {
+          scaleY: 0,
+          duration: 0.9,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: stem,
+            start: 'top 85%',
+            once: true,
+          },
+        });
+      }
+
+      gsap.utils.toArray<HTMLElement>('.timeline-item').forEach((item, index) => {
         gsap.from(item, {
           opacity: 0,
-          y: 22,
+          x: -18,
+          y: 20,
           duration: 0.55,
-          ease: 'power2.out',
+          delay: index * 0.08,
+          ease: 'power3.out',
           clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: item,
@@ -123,6 +146,15 @@ export default function App() {
       <LoadingScreen visible={loading} onSkip={() => setLoading(false)} />
       <CustomCursor reducedMotion={reducedMotion} />
 
+      {/* Smooth scroll-progress hairline bar */}
+      {!reducedMotion && (
+        <motion.div
+          style={{ scaleX }}
+          aria-hidden="true"
+          className="fixed top-0 right-0 left-0 z-50 h-0.5 origin-left bg-gradient-to-r from-blue-600 via-cyan-400 to-violet-500"
+        />
+      )}
+
       <div className="bg-architectural-grid pointer-events-none fixed inset-0 z-0 opacity-70" />
 
       <Navbar
@@ -136,51 +168,91 @@ export default function App() {
         <section id="home" className="pt-10 pb-16 sm:pt-14 sm:pb-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
-              {/* Left Typographic Introduction */}
-              <motion.div
-                initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className="flex flex-col justify-between lg:col-span-6"
-              >
+              {/* Left Typographic Introduction with staggered choreography */}
+              <div className="flex flex-col justify-between lg:col-span-6">
                 <div>
-                  <p className="text-sm font-semibold text-blue-600 dark:text-cyan-400">
+                  <motion.p
+                    initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, delay: reducedMotion ? 0 : 0.05 }}
+                    className="text-sm font-semibold text-blue-600 dark:text-cyan-400"
+                  >
                     Software Engineering Portfolio
-                  </p>
-                  <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08] dark:text-white [text-wrap:balance]">
+                  </motion.p>
+
+                  <motion.h1
+                    initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.5,
+                      delay: reducedMotion ? 0 : 0.12,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="mt-3 font-display text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08] dark:text-white [text-wrap:balance]"
+                  >
                     {PROFILE.name}
                     <span className="mt-1 block bg-gradient-to-r from-blue-600 via-cyan-500 to-violet-500 bg-clip-text text-transparent">
                       {PROFILE.role}
                     </span>
-                  </h1>
-                  <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-300">
-                    {PROFILE.tagline}
-                  </p>
+                  </motion.h1>
 
-                  {/* Primary Action Row */}
-                  <div className="mt-8 flex flex-wrap items-center gap-3">
-                    <a
+                  <motion.p
+                    initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.5,
+                      delay: reducedMotion ? 0 : 0.2,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-300"
+                  >
+                    {PROFILE.tagline}
+                  </motion.p>
+
+                  {/* Primary Action Row with spring press feedback */}
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.45,
+                      delay: reducedMotion ? 0 : 0.28,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    className="mt-8 flex flex-wrap items-center gap-3"
+                  >
+                    <motion.a
+                      whileHover={reducedMotion ? undefined : { y: -2, scale: 1.02 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
                       href="#projects"
-                      className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                      className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white whitespace-nowrap shadow-[0_8px_24px_-6px_rgba(37,99,235,0.55)] transition-colors hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                     >
                       <span>Explore Projects</span>
                       <ArrowDown className="h-4 w-4" />
-                    </a>
-                    <button
+                    </motion.a>
+                    <motion.button
                       type="button"
+                      whileHover={reducedMotion ? undefined : { y: -2, scale: 1.02 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
                       onClick={handleDownloadResume}
                       className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 whitespace-nowrap transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-[#081124] dark:text-slate-100 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
                     >
                       <Download className="h-4 w-4" />
                       <span>Download Resume</span>
-                    </button>
-                  </div>
+                    </motion.button>
+                  </motion.div>
                 </div>
 
                 {/* Social Links & Theme Switch */}
-                <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6 dark:border-slate-800">
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.45, delay: reducedMotion ? 0 : 0.35 }}
+                  className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6 dark:border-slate-800"
+                >
                   <div className="flex items-center gap-3">
-                    <a
+                    <motion.a
+                      whileHover={reducedMotion ? undefined : { y: -3, scale: 1.08 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.95 }}
                       href={PROFILE.githubUrl}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -188,8 +260,10 @@ export default function App() {
                       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-800 dark:bg-[#081124] dark:text-slate-300 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
                     >
                       <Github className="h-4 w-4" />
-                    </a>
-                    <a
+                    </motion.a>
+                    <motion.a
+                      whileHover={reducedMotion ? undefined : { y: -3, scale: 1.08 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.95 }}
                       href={PROFILE.linkedinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -197,18 +271,22 @@ export default function App() {
                       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-800 dark:bg-[#081124] dark:text-slate-300 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
                     >
                       <Linkedin className="h-4 w-4" />
-                    </a>
-                    <a
+                    </motion.a>
+                    <motion.a
+                      whileHover={reducedMotion ? undefined : { y: -3, scale: 1.08 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.95 }}
                       href={`mailto:${PROFILE.email}`}
                       aria-label="Email Abhishek M"
                       className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-800 dark:bg-[#081124] dark:text-slate-300 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
                     >
                       <Mail className="h-4 w-4" />
-                    </a>
+                    </motion.a>
                   </div>
 
-                  <button
+                  <motion.button
                     type="button"
+                    whileHover={reducedMotion ? undefined : { scale: 1.03 }}
+                    whileTap={reducedMotion ? undefined : { scale: 0.96 }}
                     onClick={() => setIsDark((prev) => !prev)}
                     aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
                     className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-blue-500 dark:border-slate-800 dark:bg-[#081124] dark:text-slate-300 dark:hover:border-cyan-400"
@@ -224,18 +302,29 @@ export default function App() {
                         <span>Dark Mode</span>
                       </>
                     )}
-                  </button>
-                </div>
-              </motion.div>
+                  </motion.button>
+                </motion.div>
+              </div>
 
               {/* Right 3D Interactive Scene */}
-              <div className="lg:col-span-6 lg:min-h-[500px]">
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.6, delay: reducedMotion ? 0 : 0.15, ease: [0.16, 1, 0.3, 1] }}
+                className="lg:col-span-6 lg:min-h-[500px]"
+              >
                 <HeroScene3D reducedMotion={reducedMotion} isDark={isDark} />
-              </div>
+              </motion.div>
             </div>
 
             {/* Full-width 4-column summary strip below hero split */}
-            <div className="mt-10 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white/90 p-6 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-[#081124]/80">
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              className="mt-10 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white/90 p-6 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-[#081124]/80"
+            >
               <div>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Core Languages
@@ -268,7 +357,7 @@ export default function App() {
                   Open to Internships & Roles
                 </p>
               </div>
-            </div>
+            </motion.div>
           </div>
         </section>
 
@@ -332,26 +421,39 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Floating Back-to-Top & Resume Toast */}
-      {resumeToast && (
-        <div
-          role="status"
-          className="fixed bottom-6 left-6 z-40 rounded-lg border border-blue-500/40 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg"
-        >
-          Resume PDF downloaded (Abhishek_M_Resume.pdf)
-        </div>
-      )}
+      {/* Animated Resume Toast */}
+      <AnimatePresence>
+        {resumeToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            role="status"
+            className="fixed bottom-6 left-6 z-40 rounded-lg border border-blue-500/40 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg"
+          >
+            Resume PDF downloaded (Abhishek_M_Resume.pdf)
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {showBackToTop && (
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })}
-          aria-label="Back to top"
-          className="fixed right-5 bottom-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 shadow-lg transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-[#081124] dark:text-slate-100 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
-        >
-          <ArrowUp className="h-4 w-4" />
-        </button>
-      )}
+      {/* Animated Back-to-Top Button */}
+      <AnimatePresence>
+        {showBackToTop && (
+          <motion.button
+            type="button"
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.85, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, scale: 0.85, y: 12 }}
+            whileHover={reducedMotion ? undefined : { y: -3, scale: 1.06 }}
+            whileTap={reducedMotion ? undefined : { scale: 0.94 }}
+            onClick={() => window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })}
+            aria-label="Back to top"
+            className="fixed right-5 bottom-5 z-40 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-800 shadow-lg transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-[#081124] dark:text-slate-100 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
+          >
+            <ArrowUp className="h-4 w-4" />
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Interactive Live Project Demo Modal */}
       <ProjectDemoModal
