@@ -155,7 +155,17 @@ export default function App() {
         />
       )}
 
-      <div className="bg-architectural-grid pointer-events-none fixed inset-0 z-0 opacity-70" />
+      {/* Fixed Page Background Image */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <img
+          src="/assets/aistudio/image_8b67ca59.png"
+          alt=""
+          className="h-full w-full object-cover object-center opacity-15 dark:opacity-40"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-50/85 via-slate-50/75 to-slate-50/90 dark:from-[#04070D]/65 dark:via-[#04070D]/50 dark:to-[#04070D]/80" />
+      </div>
+
+      <div className="bg-architectural-grid pointer-events-none fixed inset-0 z-0 opacity-55" />
 
       <Navbar
         isDark={isDark}

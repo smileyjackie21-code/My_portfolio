@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Maximize2, Minimize2, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import * as THREE from 'three';
 
@@ -36,7 +36,7 @@ function probeWebGL(): WebGLProbeResult {
   }
 }
 
-const THOR_VIDEO_PATH = '/assets/aistudio/igexport-DdJbpHySPgv_5d879c99.mp4';
+const THOR_VIDEO_PATH = `${import.meta.env.BASE_URL}assets/aistudio/igexport-DdJbpHySPgv_5d879c99.mp4`;
 
 interface ParticleFieldProps {
   pointerRef: React.MutableRefObject<{ x: number; y: number }>;
@@ -61,9 +61,9 @@ function ParticleField({ pointerRef, reducedMotion, count }: ParticleFieldProps)
       const phi = Math.acos(1 - (2 * (i + 0.5)) / count);
       const theta = Math.PI * (1 + Math.sqrt(5)) * i;
       const r = 3.1 + (i % 7) * 0.34;
-      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.75;
-      pos[i * 3 + 2] = r * Math.cos(phi);
+      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta) * 0.85;
+      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.65;
+      pos[i * 3 + 2] = Math.abs(r * Math.cos(phi)) * 0.55 + 0.35;
 
       const c = palette[i % palette.length];
       col[i * 3] = c.r;
@@ -95,14 +95,65 @@ function ParticleField({ pointerRef, reducedMotion, count }: ParticleFieldProps)
         <bufferAttribute attach="attributes-color" args={[colors, 3]} />
       </bufferGeometry>
       <pointsMaterial
-        size={0.045}
+        size={0.042}
         sizeAttenuation
         vertexColors
         transparent
-        opacity={0.78}
+        opacity={0.75}
         depthWrite={false}
       />
     </points>
+  );
+}
+
+interface VideoFrame3DProps {
+  videoTexture: THREE.VideoTexture | null;
+  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
+  reducedMotion: boolean;
+}
+
+function VideoFrame3D({ videoTexture, pointerRef, reducedMotion }: VideoFrame3DProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const { viewport } = useThree();
+
+  // Maximize upright 16:9 video to cover 100% of the canvas frame with subtle overscan for parallax tilt
+  const videoAspect = 16 / 9;
+  const frameAspect = viewport.width / Math.max(viewport.height, 0.01);
+  const overscan = 1.06;
+  const screenWidth =
+    (frameAspect > videoAspect ? viewport.width : viewport.height * videoAspect) * overscan;
+  const screenHeight = screenWidth / videoAspect;
+
+  useFrame((_, delta) => {
+    if (!groupRef.current) return;
+    const safeDelta = Math.min(delta, 0.05);
+    const targetRotY = reducedMotion ? 0 : pointerRef.current.x * 0.04;
+    const targetRotX = reducedMotion ? 0 : -pointerRef.current.y * 0.03;
+
+    groupRef.current.rotation.y = THREE.MathUtils.damp(
+      groupRef.current.rotation.y,
+      targetRotY,
+      4.5,
+      safeDelta,
+    );
+    groupRef.current.rotation.x = THREE.MathUtils.damp(
+      groupRef.current.rotation.x,
+      targetRotX,
+      4.5,
+      safeDelta,
+    );
+  });
+
+  if (!videoTexture) return null;
+
+  return (
+    <group ref={groupRef}>
+      {/* Upright 16:9 Thor video screen (+90deg CCW corrects sideways 720x1280 stream) */}
+      <mesh position={[0, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <planeGeometry args={[screenHeight, screenWidth]} />
+        <meshBasicMaterial map={videoTexture} toneMapped={false} />
+      </mesh>
+    </group>
   );
 }
 
@@ -113,10 +164,13 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
   const [isMuted, setIsMuted] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [videoTexture, setVideoTexture] = useState<THREE.VideoTexture | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const pointerRef = useRef({ x: 0, y: 0 });
+
+  const webglActive = probe.available && !contextLost && !reducedMotion;
 
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
@@ -130,6 +184,25 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
       window.removeEventListener('pointermove', handlePointerMove);
     };
   }, []);
+
+  useEffect(() => {
+    const videoEl = videoRef.current;
+    if (!videoEl || videoError || !webglActive) {
+      setVideoTexture(null);
+      return;
+    }
+
+    const texture = new THREE.VideoTexture(videoEl);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+    setVideoTexture(texture);
+
+    return () => {
+      texture.dispose();
+    };
+  }, [videoError, webglActive]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -221,14 +294,14 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 h-screen w-screen overflow-hidden bg-[#04070D]'
-          : `relative h-full min-h-[380px] w-full overflow-hidden rounded-2xl border ${
+          : `relative h-full min-h-[380px] lg:min-h-[500px] w-full overflow-hidden rounded-2xl border ${
               isDark
                 ? 'border-slate-800/90 bg-[#04070D]'
                 : 'border-slate-200 bg-slate-950'
             }`
       }
     >
-      {/* Full-bleed Upright Video (-90deg rotated so 720x1280 fills full widescreen edge-to-edge) */}
+      {/* Maximized Upright HTML5 Video (fills 100% of frame in both card & fullscreen) */}
       {!videoError ? (
         <video
           ref={videoRef}
@@ -244,7 +317,7 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
             height: '100cqw',
             transform: 'translate(-50%, -50%) rotate(-90deg)',
           }}
-          className="absolute top-1/2 left-1/2 max-w-none object-cover"
+          className="absolute top-1/2 left-1/2 max-w-none object-cover opacity-100"
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center p-6 text-center text-sm text-slate-300">
@@ -252,19 +325,13 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
         </div>
       )}
 
-      {/* Subtle measured edge scrim for control legibility */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20"
-      />
-
-      {/* 3D WebGL Lightning Particles layered smoothly over full-frame video */}
-      {probe.available && !contextLost && !reducedMotion && (
+      {/* 3D WebGL Frame + Lightning Particles */}
+      {webglActive && (
         <div className="pointer-events-none absolute inset-0">
           <Canvas
             dpr={probe.isSoftwareGl ? 1 : [1, 1.5]}
             camera={{ position: [0, 0, 5.2], fov: 45 }}
-            gl={{ antialias: false, alpha: true, powerPreference: 'high-performance' }}
+            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
             onCreated={({ gl }) => {
               const canvasEl = gl.domElement;
               const onLost = (e: Event) => {
@@ -276,6 +343,13 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
               canvasEl.addEventListener('webglcontextrestored', onRestored);
             }}
           >
+            {!isFullscreen && (
+              <VideoFrame3D
+                videoTexture={videoTexture}
+                pointerRef={pointerRef}
+                reducedMotion={reducedMotion}
+              />
+            )}
             <ParticleField
               pointerRef={pointerRef}
               reducedMotion={reducedMotion}
@@ -285,10 +359,16 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
         </div>
       )}
 
+      {/* Subtle measured edge scrim for control legibility */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/15"
+      />
+
       {/* Solid high-contrast controls bar */}
       <div className="absolute right-4 bottom-4 left-4 z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs font-medium text-slate-200">
-          Thor Ragnarok · {isFullscreen ? 'Fullscreen (ESC to exit)' : 'Full-Frame Stage'}
+          Thor Ragnarok · {isFullscreen ? 'Fullscreen (ESC to exit)' : '3D Frame Stage'}
         </div>
 
         {!videoError && (
