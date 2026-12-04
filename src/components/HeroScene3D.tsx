@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
 import { Maximize2, Minimize2, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import * as THREE from 'three';
 
 interface HeroScene3DProps {
   reducedMotion: boolean;
   isDark: boolean;
+  isGlobalMuted: boolean;
+  onToggleGlobalMute: () => void;
+  bgVideoRef: React.RefObject<HTMLVideoElement | null>;
+  onFullscreenChange: (fullscreen: boolean) => void;
 }
 
 interface WebGLProbeResult {
@@ -36,6 +40,7 @@ function probeWebGL(): WebGLProbeResult {
   }
 }
 
+const THOR_IMAGE_PATH = '/assets/aistudio/image_5307086f.png';
 const THOR_VIDEO_PATH = `${import.meta.env.BASE_URL}assets/aistudio/igexport-DdJbpHySPgv_5d879c99.mp4`;
 
 interface ParticleFieldProps {
@@ -106,65 +111,20 @@ function ParticleField({ pointerRef, reducedMotion, count }: ParticleFieldProps)
   );
 }
 
-interface VideoFrame3DProps {
-  videoTexture: THREE.VideoTexture | null;
-  pointerRef: React.MutableRefObject<{ x: number; y: number }>;
-  reducedMotion: boolean;
-}
-
-function VideoFrame3D({ videoTexture, pointerRef, reducedMotion }: VideoFrame3DProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  const { viewport } = useThree();
-
-  // Maximize upright 16:9 video to cover 100% of the canvas frame with subtle overscan for parallax tilt
-  const videoAspect = 16 / 9;
-  const frameAspect = viewport.width / Math.max(viewport.height, 0.01);
-  const overscan = 1.06;
-  const screenWidth =
-    (frameAspect > videoAspect ? viewport.width : viewport.height * videoAspect) * overscan;
-  const screenHeight = screenWidth / videoAspect;
-
-  useFrame((_, delta) => {
-    if (!groupRef.current) return;
-    const safeDelta = Math.min(delta, 0.05);
-    const targetRotY = reducedMotion ? 0 : pointerRef.current.x * 0.04;
-    const targetRotX = reducedMotion ? 0 : -pointerRef.current.y * 0.03;
-
-    groupRef.current.rotation.y = THREE.MathUtils.damp(
-      groupRef.current.rotation.y,
-      targetRotY,
-      4.5,
-      safeDelta,
-    );
-    groupRef.current.rotation.x = THREE.MathUtils.damp(
-      groupRef.current.rotation.x,
-      targetRotX,
-      4.5,
-      safeDelta,
-    );
-  });
-
-  if (!videoTexture) return null;
-
-  return (
-    <group ref={groupRef}>
-      {/* Upright 16:9 Thor video screen (+90deg CCW corrects sideways 720x1280 stream) */}
-      <mesh position={[0, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <planeGeometry args={[screenHeight, screenWidth]} />
-        <meshBasicMaterial map={videoTexture} toneMapped={false} />
-      </mesh>
-    </group>
-  );
-}
-
-export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
+export function HeroScene3D({
+  reducedMotion,
+  isDark,
+  isGlobalMuted,
+  onToggleGlobalMute,
+  bgVideoRef,
+  onFullscreenChange,
+}: HeroScene3DProps) {
   const probe = useMemo(() => probeWebGL(), []);
   const [contextLost, setContextLost] = useState(false);
-  const [isPlaying, setIsPlaying] = useState(() => !reducedMotion);
-  const [isMuted, setIsMuted] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [videoError, setVideoError] = useState(false);
-  const [videoTexture, setVideoTexture] = useState<THREE.VideoTexture | null>(null);
+  const [imageError, setImageError] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -186,28 +146,28 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
   }, []);
 
   useEffect(() => {
-    const videoEl = videoRef.current;
-    if (!videoEl || videoError || !webglActive) {
-      setVideoTexture(null);
-      return;
-    }
-
-    const texture = new THREE.VideoTexture(videoEl);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.generateMipmaps = false;
-    setVideoTexture(texture);
-
-    return () => {
-      texture.dispose();
-    };
-  }, [videoError, webglActive]);
+    onFullscreenChange(isFullscreen);
+  }, [isFullscreen, onFullscreenChange]);
 
   useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.muted = isGlobalMuted;
+      videoRef.current.volume = 0.85;
+    }
+  }, [isGlobalMuted]);
+
+  useEffect(() => {
+    const exitFullscreenVideo = () => {
+      if (bgVideoRef.current && videoRef.current) {
+        bgVideoRef.current.currentTime = videoRef.current.currentTime;
+      }
+      setIsFullscreen(false);
+      setIsPlaying(false);
+    };
+
     const onFsChange = () => {
       if (!document.fullscreenElement) {
-        setIsFullscreen(false);
+        exitFullscreenVideo();
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -215,7 +175,7 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
-        setIsFullscreen(false);
+        exitFullscreenVideo();
       }
     };
     document.addEventListener('fullscreenchange', onFsChange);
@@ -224,17 +184,17 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
       document.removeEventListener('fullscreenchange', onFsChange);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isFullscreen]);
+  }, [isFullscreen, bgVideoRef]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (isPlaying) {
+    if (isFullscreen && isPlaying) {
       video.play().catch(() => {});
     } else {
       video.pause();
     }
-  }, [isPlaying]);
+  }, [isFullscreen, isPlaying]);
 
   const togglePlay = () => {
     const video = videoRef.current;
@@ -247,17 +207,6 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
     }
   };
 
-  const toggleMute = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    const nextMuted = !isMuted;
-    video.muted = nextMuted;
-    setIsMuted(nextMuted);
-    if (!nextMuted && video.paused) {
-      video.play().then(() => setIsPlaying(true)).catch(() => {});
-    }
-  };
-
   const restartVideo = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -267,7 +216,16 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
 
   const toggleFullscreen = async () => {
     if (!isFullscreen) {
+      if (videoRef.current && bgVideoRef.current) {
+        videoRef.current.currentTime = bgVideoRef.current.currentTime;
+        videoRef.current.muted = isGlobalMuted;
+        videoRef.current.volume = 0.85;
+      }
       setIsFullscreen(true);
+      setIsPlaying(true);
+      if (videoRef.current) {
+        videoRef.current.play().catch(() => {});
+      }
       if (containerRef.current?.requestFullscreen) {
         try {
           await containerRef.current.requestFullscreen();
@@ -283,6 +241,10 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
           // Ignore exit error
         }
       }
+      if (bgVideoRef.current && videoRef.current) {
+        bgVideoRef.current.currentTime = videoRef.current.currentTime;
+      }
+      setIsPlaying(false);
       setIsFullscreen(false);
     }
   };
@@ -301,14 +263,33 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
             }`
       }
     >
-      {/* Maximized Upright HTML5 Video (fills 100% of frame in both card & fullscreen) */}
+      {/* Selected Hero Frame Image (Thor Stormbreaker & Mjolnir) */}
+      {!imageError ? (
+        <img
+          src={THOR_IMAGE_PATH}
+          alt="Thor wielding Stormbreaker and Mjolnir surrounded by lightning"
+          onError={() => setImageError(true)}
+          className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-300 ${
+            isFullscreen ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+        />
+      ) : (
+        <div
+          className={`absolute inset-0 flex items-center justify-center bg-[#04070D] p-6 text-center text-sm text-slate-300 ${
+            isFullscreen ? 'hidden' : 'flex'
+          }`}
+        >
+          Hero artwork unavailable.
+        </div>
+      )}
+
+      {/* Fullscreen Thor Ragnarok Video (synced to background video timestamp & audio) */}
       {!videoError ? (
         <video
           ref={videoRef}
           src={THOR_VIDEO_PATH}
-          autoPlay={!reducedMotion}
           loop
-          muted={isMuted}
+          muted={isGlobalMuted}
           playsInline
           preload="auto"
           onError={() => setVideoError(true)}
@@ -317,15 +298,19 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
             height: '100cqw',
             transform: 'translate(-50%, -50%) rotate(-90deg)',
           }}
-          className="absolute top-1/2 left-1/2 max-w-none object-cover opacity-100"
+          className={`absolute top-1/2 left-1/2 max-w-none object-cover transition-opacity duration-300 ${
+            isFullscreen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
         />
       ) : (
-        <div className="flex h-full w-full items-center justify-center p-6 text-center text-sm text-slate-300">
-          Video stream unavailable.
-        </div>
+        isFullscreen && (
+          <div className="flex h-full w-full items-center justify-center p-6 text-center text-sm text-slate-300">
+            Video stream unavailable.
+          </div>
+        )
       )}
 
-      {/* 3D WebGL Frame + Lightning Particles */}
+      {/* 3D WebGL Lightning Particle Overlay */}
       {webglActive && (
         <div className="pointer-events-none absolute inset-0">
           <Canvas
@@ -343,13 +328,6 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
               canvasEl.addEventListener('webglcontextrestored', onRestored);
             }}
           >
-            {!isFullscreen && (
-              <VideoFrame3D
-                videoTexture={videoTexture}
-                pointerRef={pointerRef}
-                reducedMotion={reducedMotion}
-              />
-            )}
             <ParticleField
               pointerRef={pointerRef}
               reducedMotion={reducedMotion}
@@ -368,39 +346,44 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
       {/* Solid high-contrast controls bar */}
       <div className="absolute right-4 bottom-4 left-4 z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs font-medium text-slate-200">
-          Thor Ragnarok · {isFullscreen ? 'Fullscreen (ESC to exit)' : '3D Frame Stage'}
+          {isFullscreen ? 'Thor Ragnarok · Fullscreen (ESC to exit)' : 'Thor · God of Thunder'}
         </div>
 
         {!videoError && (
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={togglePlay}
-              aria-label={isPlaying ? 'Pause video' : 'Play video'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90 text-slate-200 transition-colors hover:border-cyan-400 hover:text-cyan-400"
-            >
-              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={toggleMute}
-              aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90 text-slate-200 transition-colors hover:border-cyan-400 hover:text-cyan-400"
-            >
-              {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={restartVideo}
-              aria-label="Restart video"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90 text-slate-200 transition-colors hover:border-cyan-400 hover:text-cyan-400"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
+            {isFullscreen && (
+              <>
+                <button
+                  type="button"
+                  onClick={togglePlay}
+                  aria-label={isPlaying ? 'Pause video' : 'Play video'}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90 text-slate-200 transition-colors hover:border-cyan-400 hover:text-cyan-400"
+                >
+                  {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
+                  data-sound-toggle="true"
+                  onClick={onToggleGlobalMute}
+                  aria-label={isGlobalMuted ? 'Unmute audio' : 'Mute audio'}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90 text-slate-200 transition-colors hover:border-cyan-400 hover:text-cyan-400"
+                >
+                  {isGlobalMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={restartVideo}
+                  aria-label="Restart video"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-950/90 text-slate-200 transition-colors hover:border-cyan-400 hover:text-cyan-400"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={toggleFullscreen}
-              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Play fullscreen video'}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950/90 px-3 text-xs font-semibold text-slate-200 whitespace-nowrap transition-colors hover:border-cyan-400 hover:text-cyan-400"
             >
               {isFullscreen ? (
@@ -411,7 +394,7 @@ export function HeroScene3D({ reducedMotion, isDark }: HeroScene3DProps) {
               ) : (
                 <>
                   <Maximize2 className="h-3.5 w-3.5 text-cyan-400" />
-                  <span>Fullscreen</span>
+                  <span>Fullscreen Video</span>
                 </>
               )}
             </button>

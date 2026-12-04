@@ -10,6 +10,8 @@ import {
   Mail,
   Moon,
   Sun,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AboutSection } from './components/AboutSection';
@@ -37,7 +39,11 @@ export default function App() {
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [activeDemoProject, setActiveDemoProject] = useState<ProjectItem | null>(null);
   const [resumeToast, setResumeToast] = useState(false);
+  const [bgAudioMuted, setBgAudioMuted] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [isHeroFullscreen, setIsHeroFullscreen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
+  const bgVideoRef = useRef<HTMLVideoElement>(null);
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -135,6 +141,103 @@ export default function App() {
     return () => ctx.revert();
   }, [reducedMotion]);
 
+  // Play background video with audio on visit (auto-unmute on first gesture if browser blocks initial sound)
+  useEffect(() => {
+    const video = bgVideoRef.current;
+    if (!video || reducedMotion) return;
+
+    let cancelled = false;
+    const startBackgroundAudio = async () => {
+      try {
+        video.muted = false;
+        video.volume = 0.85;
+        await video.play();
+        if (!cancelled) {
+          setAudioBlocked(false);
+        }
+      } catch {
+        video.muted = true;
+        video.play().catch(() => {});
+        if (!cancelled) {
+          setAudioBlocked(true);
+        }
+      }
+    };
+
+    startBackgroundAudio();
+    return () => {
+      cancelled = true;
+    };
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (!audioBlocked || bgAudioMuted || reducedMotion) return;
+
+    const unlockAudio = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.closest('[data-sound-toggle="true"]')) {
+        return;
+      }
+      const video = bgVideoRef.current;
+      setAudioBlocked(false);
+      if (video && !isHeroFullscreen) {
+        video.muted = false;
+        video.volume = 0.85;
+        video.play().catch(() => {});
+      }
+    };
+
+    window.addEventListener('pointerdown', unlockAudio, { passive: true });
+    window.addEventListener('keydown', unlockAudio, { passive: true });
+    window.addEventListener('touchstart', unlockAudio, { passive: true });
+    window.addEventListener('click', unlockAudio, { passive: true });
+
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+      window.removeEventListener('click', unlockAudio);
+    };
+  }, [audioBlocked, bgAudioMuted, isHeroFullscreen, reducedMotion]);
+
+  useEffect(() => {
+    const video = bgVideoRef.current;
+    if (!video) return;
+    const shouldMute = bgAudioMuted || audioBlocked || isHeroFullscreen || reducedMotion;
+    video.muted = shouldMute;
+    if (!shouldMute) {
+      video.volume = 0.85;
+      if (video.paused) {
+        video.play().catch(() => {});
+      }
+    }
+  }, [bgAudioMuted, audioBlocked, isHeroFullscreen, reducedMotion]);
+
+  const handleToggleSound = () => {
+    const video = bgVideoRef.current;
+    if (audioBlocked) {
+      setAudioBlocked(false);
+      setBgAudioMuted(false);
+      if (video && !isHeroFullscreen && !reducedMotion) {
+        video.muted = false;
+        video.volume = 0.85;
+        video.play().catch(() => {});
+      }
+      return;
+    }
+
+    setBgAudioMuted((prev) => {
+      const next = !prev;
+      if (video && !isHeroFullscreen && !reducedMotion) {
+        video.muted = next;
+        if (!next) {
+          video.volume = 0.85;
+          video.play().catch(() => {});
+        }
+      }
+      return next;
+    });
+  };
+
   const handleDownloadResume = () => {
     generateAndDownloadResumePdf();
     setResumeToast(true);
@@ -155,12 +258,26 @@ export default function App() {
         />
       )}
 
-      {/* Fixed Page Background Image */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <img
-          src="/assets/aistudio/image_8b67ca59.png"
-          alt=""
-          className="h-full w-full object-cover object-center opacity-15 dark:opacity-40"
+      {/* Fixed Page Background Video */}
+      <div
+        aria-hidden="true"
+        style={{ containerType: 'size' }}
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <video
+          ref={bgVideoRef}
+          src={`${import.meta.env.BASE_URL}assets/aistudio/igexport-DdJbpHySPgv_5d879c99.mp4`}
+          autoPlay={!reducedMotion}
+          loop
+          muted={bgAudioMuted || audioBlocked || isHeroFullscreen || reducedMotion}
+          playsInline
+          preload="auto"
+          style={{
+            width: '100cqh',
+            height: '100cqw',
+            transform: 'translate(-50%, -50%) rotate(-90deg)',
+          }}
+          className="absolute top-1/2 left-1/2 max-w-none object-cover opacity-20 dark:opacity-40"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-50/85 via-slate-50/75 to-slate-50/90 dark:from-[#04070D]/65 dark:via-[#04070D]/50 dark:to-[#04070D]/80" />
       </div>
@@ -323,7 +440,14 @@ export default function App() {
                 transition={{ duration: 0.6, delay: reducedMotion ? 0 : 0.15, ease: [0.16, 1, 0.3, 1] }}
                 className="lg:col-span-6 lg:min-h-[500px]"
               >
-                <HeroScene3D reducedMotion={reducedMotion} isDark={isDark} />
+                <HeroScene3D
+                  reducedMotion={reducedMotion}
+                  isDark={isDark}
+                  isGlobalMuted={bgAudioMuted || audioBlocked}
+                  onToggleGlobalMute={handleToggleSound}
+                  bgVideoRef={bgVideoRef}
+                  onFullscreenChange={setIsHeroFullscreen}
+                />
               </motion.div>
             </div>
 
@@ -439,12 +563,35 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
             role="status"
-            className="fixed bottom-6 left-6 z-40 rounded-lg border border-blue-500/40 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg"
+            className="fixed bottom-20 left-5 z-40 rounded-lg border border-blue-500/40 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg"
           >
             Resume PDF downloaded (Abhishek_M_Resume.pdf)
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Background Video Audio Toggle */}
+      {!reducedMotion && (
+        <button
+          type="button"
+          data-sound-toggle="true"
+          onClick={handleToggleSound}
+          aria-label={bgAudioMuted || audioBlocked ? 'Enable background audio' : 'Mute background audio'}
+          className="fixed bottom-5 left-5 z-40 inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-800 shadow-lg transition-colors hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:bg-[#081124] dark:text-slate-100 dark:hover:border-cyan-400 dark:hover:text-cyan-400"
+        >
+          {bgAudioMuted || audioBlocked ? (
+            <>
+              <VolumeX className="h-4 w-4 text-slate-400" />
+              <span>{audioBlocked ? 'Enable Sound' : 'Muted'}</span>
+            </>
+          ) : (
+            <>
+              <Volume2 className="h-4 w-4 text-cyan-400" />
+              <span>Sound On</span>
+            </>
+          )}
+        </button>
+      )}
 
       {/* Animated Back-to-Top Button */}
       <AnimatePresence>
