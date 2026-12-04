@@ -40,7 +40,7 @@ function probeWebGL(): WebGLProbeResult {
   }
 }
 
-const THOR_IMAGE_PATH = '/assets/aistudio/image_5307086f.png';
+const THOR_IMAGE_PATH = `${import.meta.env.BASE_URL}assets/aistudio/image_5307086f.png`;
 const THOR_VIDEO_PATH = `${import.meta.env.BASE_URL}assets/aistudio/igexport-DdJbpHySPgv_5d879c99.mp4`;
 
 interface ParticleFieldProps {

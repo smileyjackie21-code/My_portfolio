@@ -89,7 +89,7 @@ export const PROFILE = {
   githubUrl: 'https://github.com/smileyjackie21-code',
   linkedinUrl: 'https://www.linkedin.com/in/abhishek-m-a733762a4',
   email: 'smileyjackie21@gmail.com',
-  avatarImage: '/assets/aistudio/WhatsApp_Image_2026-11-28_at_4.44.34_PM_7a364ba1.jpeg',
+  avatarImage: `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-11-28_at_4.44.34_PM_7a364ba1.jpeg`,
 };
 
 export const SKILLS: SkillItem[] = [
@@ -216,7 +216,7 @@ export const PROJECTS: ProjectItem[] = [
       'Keyboard-friendly task creation and completion workflow',
     ],
     technologies: ['React', 'JavaScript', 'HTML5', 'CSS3', 'LocalStorage'],
-    image: '/src/assets/images/project_todo_showcase_1796235414063.jpg',
+    image: `${import.meta.env.BASE_URL}src/assets/images/project_todo_showcase_1796235414063.jpg`,
     imageAlt: 'Dark mode To-Do List application interface preview',
     githubUrl: 'https://github.com/smileyjackie21-code',
     demoType: 'todo',
@@ -233,7 +233,7 @@ export const PROJECTS: ProjectItem[] = [
       'Accessible dual-theme design with downloadable PDF resume',
     ],
     technologies: ['React', 'TypeScript', 'Three.js', 'GSAP', 'Tailwind CSS'],
-    image: '/src/assets/images/project_portfolio_showcase_1796235413803.jpg',
+    image: `${import.meta.env.BASE_URL}src/assets/images/project_portfolio_showcase_1796235413803.jpg`,
     imageAlt: '3D Interactive developer portfolio display render',
     githubUrl: 'https://github.com/smileyjackie21-code',
     demoType: 'portfolio',
@@ -250,7 +250,7 @@ export const PROJECTS: ProjectItem[] = [
       'Clean tabular interface built for administrative clarity',
     ],
     technologies: ['Java', 'Python', 'React', 'SQL', 'Git'],
-    image: '/src/assets/images/project_student_system_1796235413665.jpg',
+    image: `${import.meta.env.BASE_URL}src/assets/images/project_student_system_1796235413665.jpg`,
     imageAlt: 'Student Management System dashboard interface preview',
     githubUrl: 'https://github.com/smileyjackie21-code',
     demoType: 'student',
