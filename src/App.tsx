@@ -277,12 +277,12 @@ export default function App() {
             height: '100cqw',
             transform: 'translate(-50%, -50%) rotate(-90deg)',
           }}
-          className="absolute top-1/2 left-1/2 max-w-none object-cover opacity-20 dark:opacity-40"
+          className="absolute top-1/2 left-1/2 max-w-none object-cover opacity-45 dark:opacity-75"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-50/85 via-slate-50/75 to-slate-50/90 dark:from-[#04070D]/65 dark:via-[#04070D]/50 dark:to-[#04070D]/80" />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-50/65 via-slate-50/55 to-slate-50/75 dark:from-[#04070D]/40 dark:via-[#04070D]/25 dark:to-[#04070D]/55" />
       </div>
 
-      <div className="bg-architectural-grid pointer-events-none fixed inset-0 z-0 opacity-55" />
+      <div className="bg-architectural-grid pointer-events-none fixed inset-0 z-0 opacity-30" />
 
       <Navbar
         isDark={isDark}
@@ -296,7 +296,7 @@ export default function App() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10">
               {/* Left Typographic Introduction with staggered choreography */}
-              <div className="flex flex-col justify-between lg:col-span-6">
+              <div className="flex flex-col justify-between lg:col-span-6 dark:drop-shadow-[0_2px_14px_rgba(4,7,13,0.75)]">
                 <div>
                   <motion.p
                     initial={reducedMotion ? false : { opacity: 0, y: 10 }}
@@ -457,7 +457,7 @@ export default function App() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              className="mt-10 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white/90 p-6 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-[#081124]/80"
+              className="mt-10 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white/75 p-6 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800/80 dark:bg-[#081124]/55"
             >
               <div>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
